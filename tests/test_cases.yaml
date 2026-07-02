@@ -1,0 +1,88 @@
+# test_cases.yaml — Known abuse cases with expected minimum primitives
+
+- abuse_case: "python script executed from bash shell spawning su"
+  platform: linux
+  must_include:
+    - process_create
+    - setuid_exec
+    - uid_gid_change
+    - pam_invoke
+    - auth_log_event
+  must_not_include:
+    - registry_set
+    - registry_create
+    - amsi_event
+
+- abuse_case: "rundll32 loading comsvcs.dll to dump LSASS memory"
+  platform: windows
+  must_include:
+    - process_create
+    - image_load
+    - process_access
+    - remote_memory_read
+    - file_create
+    - privilege_enable
+  must_not_include:
+    - pam_invoke
+    - uid_gid_change
+
+- abuse_case: "powershell downloading and executing a remote script"
+  platform: windows
+  must_include:
+    - process_create
+    - amsi_event
+    - network_connect
+    - dns_query
+  must_not_include:
+    - pam_invoke
+    - uid_gid_change
+
+- abuse_case: "ssh lateral movement from compromised host using stolen key"
+  platform: linux
+  must_include:
+    - process_create
+    - network_connect
+    - ssh_key_access
+    - logon_session_create
+    - auth_log_event
+  must_not_include:
+    - registry_set
+    - amsi_event
+
+- abuse_case: "mimikatz credential dump from lsass process memory"
+  platform: windows
+  must_include:
+    - process_create
+    - process_access
+    - remote_memory_read
+    - credential_read
+    - privilege_enable
+  must_not_include:
+    - pam_invoke
+    - uid_gid_change
+    - systemd_unit_modify
+
+- abuse_case: "exploit algif_aead in-place copy bug via sendmsg and splice to corrupt page cache and escalate privileges"
+  platform: linux
+  must_include:
+    - process_create
+    - unix_socket
+    - file_read
+    - memory_corruption
+    - privilege_enable
+  must_not_include:
+    - registry_set
+    - amsi_event
+    - pam_invoke
+
+- abuse_case: "cve 2026 31431 copy fail corrupts cached su bytes then executes setuid binary for root"
+  platform: linux
+  must_include:
+    - process_create
+    - file_read
+    - memory_corruption
+    - privilege_enable
+  must_not_include:
+    - registry_create
+    - amsi_event
+    - wmi_invoke

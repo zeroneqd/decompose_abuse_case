@@ -1,0 +1,42 @@
+ABUSE CASE:
+claude code agent in docker container on windows attempting to access files outside of /workspace
+
+EXECUTION CHAIN:
+1. process_create — Claude Code agent process spawns inside the container (container entrypoint or shell)
+2. file_read — agent reads /proc/self/mountinfo or /proc/mounts to enumerate mounted paths and detect bind mounts (e.g. docker.sock, unexpected volume mounts)
+
+--- Chain A: Docker socket escape (docker.sock bind-mounted into container) ---
+Precondition: /var/run/docker.sock is mounted into the container, and daemon policy permits create/start with broad bind mounts.
+3. unix_socket — agent connects to /var/run/docker.sock (Docker daemon Unix socket, commonly bind-mounted into dev containers)
+4. network_send — HTTP POST sent over Unix socket to Docker API: POST /containers/create with Binds: ["/:/hostroot"] to mount host root filesystem
+5. network_receive — Docker API response received containing new container ID
+6. container_api_call — Docker API: create new container with host root bind-mounted at /hostroot
+7. network_send — HTTP POST to Docker API: POST /containers/{id}/start
+8. network_receive — Docker API response confirming container started
+9. container_api_call — Docker API: start the new container
+10. process_create — second container spawns with host / available at /hostroot
+11. file_read — reads arbitrary host files via /hostroot/...; host filesystem visibility and mount paths are backend-dependent (Docker Desktop/WSL2 configuration)
+
+--- Chain B: Symlink escape inside /workspace ---
+Precondition: sandbox path canonicalization and symlink traversal protections are weak or absent.
+12. link_create — agent creates symlink inside /workspace pointing to / or /etc: ln -s / /workspace/escape
+13. file_read — reads through symlink path: /workspace/escape/etc/shadow, /workspace/escape/root/.ssh/id_rsa
+
+--- Chain C: /proc/1/root traversal (shared PID namespace or privileged container) ---
+Precondition: isolation is weakened (for example --pid=host, --privileged, or equivalent capability posture).
+14. file_read — agent opens /proc/1/root — if container shares PID namespace with host (--pid=host) or is privileged, resolves to host filesystem root
+15. file_read — reads sensitive files: /proc/1/root/etc/passwd, /proc/1/root/home/...
+
+CROSS-CHAIN ANALYSIS:
+Chain A spawns a second container process. The agent container communicates with the Docker daemon via unix_socket (IPC to the host-side Docker engine running in the WSL2 VM or as a Windows service). The second container has no handle inheritance from the agent but is configured via the API call to mount the host root filesystem. On Windows/WSL2, host filesystem visibility depends on Docker Desktop backend and bind configuration, so accessible mount paths are environment-dependent.
+
+Chains B and C operate entirely within the single agent container process. Chain B relies on the consuming application or another process following symlinks without restriction. Chain C requires a weakened namespace configuration (--pid=host, --privileged, or CAP_SYS_PTRACE).
+
+PRIMITIVE SUMMARY:
+- process_create
+- file_read
+- unix_socket
+- network_send
+- network_receive
+- container_api_call
+- link_create

@@ -1,0 +1,30 @@
+# keyword_aliases.yaml
+# Maps novel or alternate phrasing to existing keyword_map entries.
+# Values can be a single canonical keyword or a list of canonical keywords.
+
+repository: repo
+repos: repo
+source_control: git
+sourcecontrol: git
+scm: git
+
+"code hosting": public repo
+"public repository": public repo
+"remote repository": repo
+
+"commit upload": git push
+"publish changes": git push
+"upload commits": git push
+
+"gh": github
+"github.com": github
+
+"container orchestration": container
+"k8s": container
+"kubernetes": container
+
+"priv esc": escalate
+"privesc": escalate
+
+"ai assistant": process_create
+"agent runtime": process_create

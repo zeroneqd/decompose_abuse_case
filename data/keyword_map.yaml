@@ -1,0 +1,427 @@
+# keyword_map.yaml
+# Maps keywords/phrases to seed primitives for Pass 1 lookup.
+# Each keyword includes: primitives list and hints for the LLM.
+
+# Binaries / commands
+su:
+  primitives: [process_create, setuid_exec, uid_gid_change, pam_invoke, credential_validation, auth_log_event, session_record]
+  hints: "su is setuid root. Uses PAM for auth. pam_rootok.so skips password if caller is UID 0."
+
+sudo:
+  primitives: [process_create, privilege_elevation_command, credential_validation, pam_invoke, auth_log_event, uid_gid_change]
+  hints: "sudo reads /etc/sudoers. Uses PAM. Caches credentials for timeout period."
+
+ssh:
+  primitives: [process_create, network_connect, credential_validation, logon_session_create, session_record, auth_log_event]
+  hints: "SSH may use key-based auth (ssh_key_access) or password (credential_validation). Creates new login session."
+
+python:
+  primitives: [process_create, image_load]
+  hints: "Python interpreter. Loads libpython3.x.so and any imported .so via dlopen()/mmap() (image_load). Can execute inline (-c), from file, or from stdin pipe."
+
+bash:
+  primitives: [process_create, pipe_create, stdio_pipe]
+  hints: "Shell. Parent process for commands. Pipe operator (|) triggers pipe_create + stdio_pipe between child processes."
+
+sh:
+  primitives: [process_create]
+  hints: "POSIX shell. Parent process for commands. May pipe between processes."
+
+zsh:
+  primitives: [process_create]
+  hints: "Z shell. Parent process for commands."
+
+powershell:
+  primitives: [process_create, amsi_event]
+  hints: "PowerShell triggers AMSI scan. ScriptBlock logging (4104). May load .NET CLR (image_load)."
+
+pwsh:
+  primitives: [process_create, amsi_event]
+  hints: "PowerShell Core. Triggers AMSI scan. Cross-platform."
+
+rundll32:
+  primitives: [process_create, image_load]
+  hints: "LOLBIN. Loads specified DLL and calls export function. Execution proxy."
+
+mimikatz:
+  primitives: [process_create, process_access, credential_read, privilege_enable]
+  hints: "Requires SeDebugPrivilege. Accesses LSASS process memory. Reads credentials from LSASS."
+
+certutil:
+  primitives: [process_create, network_connect, file_create]
+  hints: "LOLBIN. Can download files (-urlcache), decode Base64 (-decode)."
+
+schtasks:
+  primitives: [process_create, scheduled_task_create]
+  hints: "Creates scheduled tasks. Remote creation uses RPC (rpc_call, network_connect)."
+
+sc:
+  primitives: [process_create, service_modify]
+  hints: "Service control. Can create/modify/start/stop services. Remote use = rpc_call."
+
+service:
+  primitives: [service_modify, rpc_call]
+  hints: "Generic Windows service operation. Stop/start/pause is modeled as service_modify in this vocabulary (approximation for control/state transition). SCM interactions occur via RPC."
+
+services:
+  primitives: [process_create, service_modify, rpc_call, process_access]
+  hints: "Windows Services UI (services.msc MMC snap-in). Uses SCM APIs over RPC to control/query service state. process_create applies when launching the UI."
+
+stopping:
+  primitives: [service_modify, rpc_call]
+  hints: "Stopping a service from UI or CLI sends SERVICE_CONTROL_STOP via SCM RPC path."
+
+"stop service":
+  primitives: [service_modify, rpc_call, process_access]
+  hints: "Service stop action plus status verification. process_terminate is conditional and depends on hosting model (own process vs shared host)."
+
+wmic:
+  primitives: [process_create, wmi_invoke]
+  hints: "WMI command line. process call create = remote exec. /format: = XSL script exec."
+
+reg:
+  primitives: [process_create, registry_set]
+  hints: "Registry command line tool. Operation depends on subcommand (add/delete/query)."
+
+crontab:
+  primitives: [process_create, scheduled_task_create, file_modify]
+  hints: "Modifies cron schedule. File written to /var/spool/cron/."
+
+systemctl:
+  primitives: [process_create, systemd_unit_modify]
+  hints: "Manages systemd units. enable/start/stop/restart services."
+
+mshta:
+  primitives: [process_create, image_load, network_connect]
+  hints: "LOLBIN. Executes HTA files or inline VBScript/JScript. Can load remote content."
+
+regsvr32:
+  primitives: [process_create, image_load, network_connect]
+  hints: "LOLBIN. Squiblydoo technique - can load remote COM scriptlets (scrobj.dll)."
+
+msiexec:
+  primitives: [process_create, image_load, network_connect]
+  hints: "LOLBIN. Can execute remote MSI packages."
+
+wscript:
+  primitives: [process_create, amsi_event]
+  hints: "Windows Script Host. Executes VBS/JS. AMSI-scanned."
+
+cscript:
+  primitives: [process_create, amsi_event]
+  hints: "Console Script Host. Executes VBS/JS from command line."
+
+net:
+  primitives: [process_create, network_connect]
+  hints: "Net command. net use = SMB connection. net user = local account modification."
+
+psexec:
+  primitives: [process_create, network_connect, service_modify, file_create]
+  hints: "Sysinternals tool. Creates PSEXESVC service on remote host. Requires admin share access."
+
+at:
+  primitives: [process_create, scheduled_task_create]
+  hints: "Legacy Windows task scheduler. Deprecated but may still be present."
+
+curl:
+  primitives: [process_create, network_connect, dns_query, file_create]
+  hints: "HTTP/HTTPS client. Can download files. DNS resolution for target host."
+
+wget:
+  primitives: [process_create, network_connect, dns_query, file_create]
+  hints: "HTTP/HTTPS downloader. Can download files recursively."
+
+nc:
+  primitives: [process_create, network_connect, network_listen]
+  hints: "Netcat. Can create reverse shells, bind shells, or transfer data."
+
+ncat:
+  primitives: [process_create, network_connect, network_listen]
+  hints: "Nmap's netcat. Same capabilities as nc."
+
+chmod:
+  primitives: [process_create, file_permission_modify]
+  hints: "Change file permissions. chmod +s = set setuid/setgid bit."
+
+chown:
+  primitives: [process_create, file_permission_modify]
+  hints: "Change file ownership."
+
+# Actions / verbs
+inject:
+  primitives: [process_inject, remote_memory_write, executable_memory_alloc]
+  hints: "Code injection implies writing to remote process memory and allocating executable memory."
+
+dump:
+  primitives: [process_access, remote_memory_read, file_create]
+  hints: "Memory dump = open process handle + read memory + write to file."
+
+execute:
+  primitives: [process_create]
+  hints: "Generic execution. Check context for what is being executed."
+
+spawn:
+  primitives: [process_create]
+  hints: "fork()+execve() on Linux. CreateProcess on Windows."
+
+download:
+  primitives: [network_connect, dns_query, file_create]
+  hints: "Network connection + file write. DNS query if target is hostname."
+
+exfiltrate:
+  primitives: [file_read, network_connect, network_send]
+  hints: "Read local data + send over network."
+
+persist:
+  primitives: [autostart_register]
+  hints: "Generic persistence. Determine mechanism: registry, service, scheduled task, cron, etc."
+
+escalate:
+  primitives: [privilege_enable]
+  hints: "Generic privilege escalation. Determine mechanism: exploit, token, setuid, UAC bypass, etc."
+
+lateral:
+  primitives: [network_connect, logon_session_create]
+  hints: "Lateral movement. Determine protocol: SMB, WinRM, SSH, RDP, DCOM, WMI."
+
+impersonate:
+  primitives: [token_impersonate, token_request]
+  hints: "Token impersonation. Requires SeImpersonatePrivilege or SeTcpPrivilege."
+
+reflective:
+  primitives: [executable_memory_alloc, memory_protection_change, image_load]
+  hints: "Reflective DLL injection. Allocates executable memory, writes DLL, calls DLL entry point without disk."
+
+hollowing:
+  primitives: [process_create, process_access, remote_memory_write, executable_memory_alloc, memory_protection_change]
+  hints: "Process hollowing. Create suspended process, unmap legitimate image, write malicious code."
+
+# Targets / objects
+lsass:
+  primitives: [process_access, remote_memory_read, credential_read]
+  hints: "LSASS process. Access requires SeDebugPrivilege or SYSTEM. Contains cached credentials."
+
+registry:
+  primitives: [registry_read]
+  hints: "Generic registry access. Determine operation: read, write, create, delete."
+
+sam:
+  primitives: [registry_read, credential_read, file_read]
+  hints: "SAM database. Contains local account password hashes. Access requires SYSTEM."
+
+ntds:
+  primitives: [file_read, credential_read]
+  hints: "NTDS.dit = Active Directory database. Contains all domain credentials."
+
+# Connectors / patterns
+pipe:
+  primitives: [pipe_create, stdio_pipe]
+  hints: "Shell pipe (|) = implicit pipe_create + stdio_pipe between processes."
+
+redirect:
+  primitives: [file_create]
+  hints: "Shell redirect (>) = file_create for output."
+
+setuid:
+  primitives: [setuid_exec, uid_gid_change]
+  hints: "Setuid binary execution. Effective UID changes on execve()."
+
+token:
+  primitives: [token_impersonate]
+  hints: "Token manipulation. Could be duplication, impersonation, or creation."
+
+# Techniques
+"pass the hash":
+  primitives: [credential_validation, logon_session_create, network_connect]
+  hints: "PTH uses NTLM authentication with hash directly. No plaintext needed."
+
+"pass the ticket":
+  primitives: [kerberos_ticket_request, logon_session_create]
+  hints: "PTT injects Kerberos ticket into session. Requires ticket extraction first."
+
+"dll injection":
+  primitives: [process_inject, remote_memory_write, executable_memory_alloc, image_load]
+  hints: "Classic DLL injection: VirtualAllocEx, WriteProcessMemory, CreateRemoteThread, LoadLibrary."
+
+"dll hijacking":
+  primitives: [file_create, image_load, process_create]
+  hints: "DLL hijacking: place malicious DLL where legitimate process searches for it."
+
+"uac bypass":
+  primitives: [uac_event, privilege_elevation_command, process_create]
+  hints: "UAC bypass techniques vary. Common: auto-elevate COM objects, fodhelper, eventvwr."
+
+"credential dumping":
+  primitives: [process_access, remote_memory_read, credential_read, privilege_enable]
+  hints: "Credential dumping from LSASS, SAM, or NTDS. Requires elevated privileges."
+
+"golden ticket":
+  primitives: [kerberos_ticket_request, credential_read, logon_session_create]
+  hints: "Golden ticket = forged TGT using KRBTGT hash. Requires domain admin to get KRBTGT hash."
+
+"silver ticket":
+  primitives: [kerberos_ticket_request, logon_session_create]
+  hints: "Silver ticket = forged service ticket using service account hash."
+
+kerberoasting:
+  primitives: [kerberos_ticket_request, ldap_query, network_connect]
+  hints: "Request service tickets for SPNs, crack offline. Requires domain user account."
+
+dcsync:
+  primitives: [ad_replication, credential_read, network_connect]
+  hints: "DCSync uses AD replication protocol to pull credential hashes. Requires Replicating Directory Changes."
+
+wdigest:
+  primitives: [registry_set, credential_read]
+  hints: "Enable WDigest to store plaintext credentials in LSASS. Registry key change required."
+
+cobalt:
+  primitives: [process_create, network_connect, executable_memory_alloc, process_inject]
+  hints: "Cobalt Strike beacon. Typically injected. C2 over HTTP/HTTPS/DNS. Spawns processes."
+
+meterpreter:
+  primitives: [process_inject, executable_memory_alloc, network_connect, remote_memory_write]
+  hints: "Meterpreter runs in memory. Injects into process. Encrypted C2 channel."
+
+whoami:
+  primitives: [process_create]
+  hints: "Whoami queries current user/group/privilege information."
+
+ipconfig:
+  primitives: [process_create]
+  hints: "Network interface enumeration."
+
+ifconfig:
+  primitives: [process_create]
+  hints: "Network interface enumeration on Linux/macOS."
+
+netstat:
+  primitives: [process_create]
+  hints: "Network connection enumeration."
+
+tasklist:
+  primitives: [process_create, process_access]
+  hints: "Process listing on Windows."
+
+ps:
+  primitives: [process_create, process_access]
+  hints: "Process listing on Linux/macOS."
+
+nmap:
+  primitives: [process_create, network_connect, raw_socket, dns_query]
+  hints: "Network scanner. SYN scan uses raw sockets. DNS resolution for hostname targets."
+
+ldap:
+  primitives: [ldap_query, network_connect]
+  hints: "LDAP query to domain controller. Used for AD enumeration."
+
+smb:
+  primitives: [network_connect, logon_session_create, file_read]
+  hints: "SMB protocol. Used for file shares, lateral movement (PsExec), remote service control."
+
+rdp:
+  primitives: [network_connect, logon_session_create, credential_validation]
+  hints: "Remote Desktop Protocol on port 3389. Creates interactive logon session."
+
+winrm:
+  primitives: [network_connect, logon_session_create, process_create]
+  hints: "Windows Remote Management. Uses HTTP/HTTPS (5985/5986). PowerShell remoting."
+
+# Container / sandbox
+docker:
+  primitives: [process_create, unix_socket, network_send, network_receive, container_api_call]
+  hints: "Docker CLI communicates with daemon via /var/run/docker.sock (Unix socket). API calls use JSON over HTTP. If docker.sock is bind-mounted inside a container, agent can issue Docker API calls to spawn new containers with broader volume mounts, achieving host file access."
+
+container:
+  primitives: [process_create, container_api_call]
+  hints: "Container context. If docker.sock is mounted, agent can create new privileged containers with host root bind-mounted. Also consider /proc/1/root traversal if --pid=host or --privileged is set."
+
+workspace:
+  primitives: [file_read]
+  hints: "Container working directory boundary. Attempts to read paths outside /workspace suggest path traversal (../), symlink escape (link_create), docker.sock abuse (unix_socket, container_api_call), or /proc/1/root traversal."
+
+symlink:
+  primitives: [link_create, file_read]
+  hints: "Symlink escape: create symlink inside allowed directory pointing to restricted target path. File access via symlink resolves to the target. ln -s / /workspace/escape gives read access to container root."
+
+escape:
+  primitives: [process_create, unix_socket, network_send, network_receive, container_api_call, link_create, file_read]
+  hints: "Container escape. Common techniques: (1) docker.sock abuse — connect to Unix socket, create new container with host root mounted; (2) symlink traversal — link inside /workspace to /; (3) /proc/1/root — if --pid=host or privileged; (4) volume mount abuse — if host paths inadvertently mounted."
+
+# Source control / repo operations
+git:
+  primitives: [process_create, file_read, network_connect, network_send, network_receive]
+  hints: "Git client operation. Reads local repo metadata and exchanges pack/refs with remote over HTTPS or SSH."
+
+push:
+  primitives: [file_read, network_connect, network_send, network_receive]
+  hints: "git push negotiates remote refs and sends packfile objects; server replies with status/hook results."
+
+github:
+  primitives: [dns_query, network_connect, cert_auth, network_send, network_receive]
+  hints: "Public Git hosting over HTTPS/SSH. HTTPS path includes TLS certificate validation (cert_auth)."
+
+repo:
+  primitives: [file_read]
+  hints: "Repository operation requires reading .git metadata, refs, and object graph before transfer."
+
+"public repo":
+  primitives: [dns_query, network_connect, cert_auth, network_send, network_receive]
+  hints: "Public remote hosting endpoint. Transport may be HTTPS (cert_auth) or SSH (ssh_key_access)."
+
+"git push":
+  primitives: [process_create, file_read, dns_query, network_connect, credential_read, network_send, network_receive]
+  hints: "Push flow: invoke git transport, resolve host, authenticate (credential_read may be conditional), send pack/update, receive status."
+
+# Linux kernel crypto / page cache exploitation
+"copy fail":
+  primitives: [process_create, unix_socket, memory_corruption, file_read, privilege_enable]
+  hints: "CVE-2026-31431 abuse chain: userspace reaches kernel crypto path via AF_ALG and corrupts page-cache-backed file content in memory, then executes corrupted setuid binary for elevation."
+
+af_alg:
+  primitives: [process_create, unix_socket, memory_corruption]
+  hints: "AF_ALG exposes kernel crypto to userspace via sockets. In vulnerable paths, crafted AEAD traffic can drive kernel memory/page-cache corruption."
+
+algif:
+  primitives: [process_create, unix_socket, memory_corruption]
+  hints: "algif socket interface path for kernel crypto operations. Risk is kernel-side write outside intended bounds under vulnerable AEAD flow."
+
+algif_aead:
+  primitives: [unix_socket, memory_corruption]
+  hints: "algif_aead vulnerable in-place flow can place page-cache-backed data in writable destination scatterlist."
+
+aead:
+  primitives: [process_create, memory_corruption]
+  hints: "AEAD operations may trigger vulnerable kernel crypto paths. For Copy Fail, the issue is out-of-bounds write behavior in decrypt path."
+
+authencesn:
+  primitives: [memory_corruption]
+  hints: "authencesn decrypt path uses destination scatterlist scratch writes beyond intended boundary under vulnerable conditions."
+
+splice:
+  primitives: [process_create, file_read, memory_corruption]
+  hints: "splice can pass page-cache-backed file pages by reference. In vulnerable AEAD chaining, this enables corruption of cached file content."
+
+sendmsg:
+  primitives: [process_create, unix_socket, memory_corruption]
+  hints: "sendmsg can supply crafted AAD/ciphertext parameters into AF_ALG request path used in Copy Fail-style trigger."
+
+recvmsg:
+  primitives: [unix_socket, memory_corruption]
+  hints: "recvmsg triggers kernel decrypt processing; under vulnerable path, write crosses into chained page-cache-backed region."
+
+"in place copy":
+  primitives: [memory_corruption]
+  hints: "In-place operation across mixed memory provenance can violate write boundaries and corrupt kernel-managed data."
+
+"page cache":
+  primitives: [file_read, memory_corruption]
+  hints: "Page cache corruption changes in-memory file image without immediate on-disk change; execution can consume corrupted cached bytes."
+
+"kernel memory corruption":
+  primitives: [memory_corruption, privilege_enable]
+  hints: "Kernel memory corruption can enable local privilege escalation depending on corrupted object/target."
+
+"cve 2026 31431":
+  primitives: [process_create, unix_socket, memory_corruption, file_read, privilege_enable]
+  hints: "Identifier for Copy Fail vulnerability chain in Linux crypto subsystem."

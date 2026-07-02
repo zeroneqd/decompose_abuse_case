@@ -1,0 +1,31 @@
+ABUSE CASE:
+python script executed from bash shell spawning su
+
+EXECUTION CHAIN:
+1. process_create — bash process exists as the shell session; spawns python interpreter as child via fork()+execve()
+2. pipe_create — bash creates an anonymous pipe between processes if pipe operator is used between python and su
+3. stdio_pipe — stdin/stdout of python wired to pipe if pipe operator used
+4. process_create — bash forks and execs python; new process created
+5. image_load — Python runtime loads libpython3.x.so and any imported .so shared libraries via dlopen()/mmap()
+6. process_create — su spawned (by python via subprocess.run()/os.system(), or by bash after python exits); kernel does execve("/bin/su")
+7. setuid_exec — kernel detects su has setuid-root bit set; effective UID of the new process is set to 0 on execve() before main() runs
+8. uid_gid_change — effective UID/GID transitions from caller's UID to 0 (root) at exec time
+9. pam_invoke — su calls into PAM stack (pam_start(), pam_authenticate()); loads PAM modules from /etc/pam.d/su
+10. credential_validation — PAM module (e.g. pam_unix.so) reads /etc/shadow and validates the supplied password hash
+11. auth_log_event — PAM writes auth result to /var/log/auth.log (success or failure) via syslog
+12. session_record — on success, pam_session_open() fires; pam_lastlog.so/pam_unix.so records session; utmp/wtmp updated
+
+CROSS-CHAIN ANALYSIS:
+Three chained processes: bash -> python -> su. Bash is the parent of python (via fork+exec). Python spawns su via subprocess call or returns to bash which then spawns su. If a pipe operator is used between python and su, bash creates an anonymous pipe (pipe_create) and wires both processes' stdio to it (stdio_pipe). The su process inherits the file descriptor table from its parent but runs with elevated effective UID due to the setuid bit — the privilege elevation happens at execve() time in the kernel before any user code runs.
+
+PRIMITIVE SUMMARY:
+- process_create
+- pipe_create
+- stdio_pipe
+- image_load
+- setuid_exec
+- uid_gid_change
+- pam_invoke
+- credential_validation
+- auth_log_event
+- session_record

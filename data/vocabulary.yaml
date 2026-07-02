@@ -1,0 +1,102 @@
+process:
+  - process_create
+  - process_access
+  - process_inject
+  - process_terminate
+  - remote_thread_create
+  - thread_context_modify
+  - process_suspend_resume
+
+file:
+  - file_create
+  - file_read
+  - file_modify
+  - file_delete
+  - file_rename
+  - file_timestamp_modify
+  - ads_access
+  - link_create
+  - file_permission_modify
+
+image:
+  - image_load
+  - driver_load
+  - driver_unload
+
+registry:
+  - registry_create
+  - registry_set
+  - registry_read
+  - registry_delete
+  - registry_permission_modify
+
+network:
+  - network_connect
+  - network_listen
+  - dns_query
+  - network_send
+  - network_receive
+  - raw_socket
+
+auth:
+  - credential_validation
+  - credential_read
+  - logon_session_create
+  - kerberos_ticket_request
+  - token_request
+  - auth_package_invoke
+  - pam_invoke
+  - ssh_key_access
+  - cert_auth
+
+privilege:
+  - uid_gid_change
+  - setuid_exec
+  - privilege_enable
+  - token_impersonate
+  - token_create
+  - uac_event
+  - privilege_elevation_command
+  - run_as_other_identity
+
+ipc:
+  - pipe_create
+  - pipe_connect
+  - stdio_pipe
+  - shared_memory
+  - mailslot
+  - com_object_create
+  - wmi_invoke
+  - rpc_call
+  - dbus_message
+  - unix_socket
+
+schedule:
+  - scheduled_task_create
+  - service_modify
+  - wmi_subscription_create
+  - systemd_unit_modify
+  - autostart_register
+  - gpo_modify
+  - launchd_register
+
+logging:
+  - auth_log_event
+  - session_record
+  - audit_tamper
+  - etw_tamper
+  - amsi_event
+
+directory:
+  - ldap_query
+  - ad_object_modify
+  - ad_replication
+  - cloud_api_call
+  - container_api_call
+
+memory:
+  - executable_memory_alloc
+  - memory_protection_change
+  - memory_corruption
+  - remote_memory_read
+  - remote_memory_write

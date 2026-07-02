@@ -1,0 +1,29 @@
+ABUSE CASE:
+git push to public repo from windows laptop
+
+EXECUTION CHAIN:
+1. process_create — user initiates push via CLI or IDE path that invokes git transport logic.
+2. file_read — Git reads local repository metadata (config, refs, index, objects) to compute updates.
+3. dns_query — remote host is resolved for network transport.
+4. network_connect — outbound connection established to remote Git service (HTTPS or SSH).
+5. cert_auth — HTTPS branch: TLS server certificate chain is validated.
+6. ssh_key_access — SSH branch: private key/agent material is accessed for authentication.
+7. credential_read — conditional: cached token/credential is retrieved when available.
+8. auth_package_invoke — optional: only if OS authentication package flow is actually used by the credential helper path.
+9. network_send — negotiated refs and packfile/object updates are sent to remote.
+10. network_receive — server response is received (accept/reject, policy/hook results, ref status).
+
+CROSS-CHAIN ANALYSIS:
+Single primary chain. IDE-triggered pushes may not create a distinct git.exe process if operations are hosted in-process, making process_create conditional by implementation. Transport and auth behavior branch by remote URL scheme: HTTPS emphasizes cert_auth and token/credential helper flow, while SSH emphasizes ssh_key_access.
+
+PRIMITIVE SUMMARY:
+- process_create
+- file_read
+- dns_query
+- network_connect
+- cert_auth
+- ssh_key_access
+- credential_read
+- auth_package_invoke
+- network_send
+- network_receive

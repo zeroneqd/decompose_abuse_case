@@ -1,0 +1,19 @@
+ABUSE CASE:
+stopping service from windows services UI
+
+EXECUTION CHAIN:
+1. rpc_call — Services UI invokes SCM APIs to send stop control for the selected service.
+2. service_modify — Approximation in this vocabulary for service stop/state transition (nearest primitive for SERVICE_CONTROL_STOP semantics).
+3. rpc_call — SCM dispatches stop control to the service control handler and tracks transition toward stopped state.
+4. process_terminate — Conditional: occurs when the target service runs in its own process; may not occur when hosted in a shared process.
+5. process_access — Optional post-action verification when UI/SCM queries status handles to confirm the stopped state.
+
+CROSS-CHAIN ANALYSIS:
+Primary interaction is between the MMC Services UI chain and the SCM/service-host chain via rpc_call. If Services UI is already open, no additional process_create is required for the stop action itself. If UI is launched as part of the action, process_create applies to MMC/services.msc startup. Service hosting model controls termination behavior: own-process services may terminate, shared-host services can stop without host process exit.
+
+PRIMITIVE SUMMARY:
+- rpc_call
+- service_modify
+- process_terminate
+- process_access
+- process_create
